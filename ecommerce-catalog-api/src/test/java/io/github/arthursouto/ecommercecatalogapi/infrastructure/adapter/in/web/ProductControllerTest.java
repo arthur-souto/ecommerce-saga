@@ -6,11 +6,14 @@ import io.github.arthursouto.ecommercecatalogapi.application.port.in.CreateProdu
 import io.github.arthursouto.ecommercecatalogapi.application.port.in.DeleteProductInputPort;
 import io.github.arthursouto.ecommercecatalogapi.application.port.in.QueryProductInputPort;
 import io.github.arthursouto.ecommercecatalogapi.application.port.in.UpdateProductInputPort;
+import io.github.arthursouto.ecommercecatalogapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.ecommercecatalogapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.ecommercecatalogapi.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.ecommercecatalogapi.domain.model.ProductDomain;
 import io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.in.web.controller.ProductController;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.PageImpl;
@@ -160,6 +163,79 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.errors[0].field").value("name"));
 
         verifyNoInteractions(updateProduct);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"65, 10, sku", "10, 201, name"})
+    void rejectsFieldsAboveSizeLimitOnCreate(int skuLength, int nameLength, String field) throws Exception {
+        mockMvc.perform(post(BASE_PATH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"%s","name":"%s","price":10}
+                                """.formatted("s".repeat(skuLength), "n".repeat(nameLength))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value(field));
+
+        verifyNoInteractions(createProduct);
+    }
+
+    @Test
+    void acceptsFieldsAtSizeLimitOnCreate() throws Exception {
+        when(createProduct.create(any())).thenReturn(product);
+
+        mockMvc.perform(post(BASE_PATH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"%s","name":"%s","price":10}
+                                """.formatted("s".repeat(64), "n".repeat(200))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void rejectsNameAboveSizeLimitOnUpdate() throws Exception {
+        mockMvc.perform(patch(BASE_PATH + "/sku/{sku}", "KB-001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"%s"}
+                                """.formatted("n".repeat(201))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("name"));
+
+        verifyNoInteractions(updateProduct);
+    }
+
+    @Test
+    void returnsConflictForConcurrentUpdate() throws Exception {
+        when(updateProduct.update(any())).thenThrow(new ConflictException("Concurrent modification, please retry"));
+
+        mockMvc.perform(patch(BASE_PATH + "/sku/{sku}", "KB-001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"price":10}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void returnsConflictForConcurrentDelete() throws Exception {
+        doThrow(new ConflictException("Concurrent modification, please retry"))
+                .when(deleteProduct).deleteBySku("KB-001");
+
+        mockMvc.perform(delete(BASE_PATH + "/sku/{sku}", "KB-001"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void returnsUnprocessableContentForBusinessRuleViolation() throws Exception {
+        when(createProduct.create(any())).thenThrow(new BusinessRuleException("Product event is too large"));
+
+        mockMvc.perform(post(BASE_PATH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"KB-001","name":"Keyboard","price":10}
+                                """))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.detail").value("Product event is too large"));
     }
 
     @Test

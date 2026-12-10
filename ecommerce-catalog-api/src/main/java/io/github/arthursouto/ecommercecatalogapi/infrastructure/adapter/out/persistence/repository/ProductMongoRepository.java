@@ -1,9 +1,11 @@
 package io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.out.persistence.repository;
 
 import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductRepositoryOutputPort;
+import io.github.arthursouto.ecommercecatalogapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.ecommercecatalogapi.domain.model.ProductDomain;
 import io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.out.persistence.data.SpringDataMongoRepository;
 import io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.out.persistence.mapper.ProductDocumentMapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
@@ -22,9 +24,13 @@ public class ProductMongoRepository implements ProductRepositoryOutputPort {
 
     @Override
     public ProductDomain save(ProductDomain product) {
-        return ProductDocumentMapper.toDomain(
-                springDataMongoRepository.save(ProductDocumentMapper.toDocument(product))
-        );
+        try {
+            return ProductDocumentMapper.toDomain(
+                    springDataMongoRepository.save(ProductDocumentMapper.toDocument(product))
+            );
+        } catch (DuplicateKeyException ex) {
+            throw new ConflictException("Product already exists with sku: " + product.sku());
+        }
     }
 
     @Override

@@ -16,4 +16,13 @@ public class KafkaTopicConfig {
             @Value("${app.kafka.topics.product-events.partitions}") int partitions) {
         return TopicBuilder.name(topic).partitions(partitions).replicas(replicas).build();
     }
+
+
+    @Bean
+    public NewTopic productDlqTopic(
+            @Value("${app.kafka.topics.product-events.dlq-name}") String topic,
+            @Value("${app.kafka.topics.product-events.replication-factor}") int replicas,
+            @Value("${app.kafka.topics.product-events.partitions}") int partitions) {
+        return TopicBuilder.name(topic).partitions(partitions).replicas(replicas).build();
+    }
 }

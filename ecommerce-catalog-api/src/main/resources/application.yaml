@@ -2,7 +2,7 @@ spring:
   application:
     name: ecommerce-catalog-api
   mongodb:
-    uri: ${MONGO_DB_URL_CONNECTION:mongodb://admin:1234@localhost:27017/catalog_db?authSource=admin}
+    uri: ${MONGO_DB_URL_CONNECTION:mongodb://admin:1234@localhost:27017/catalog_db?authSource=admin&directConnection=true}
     representation:
       uuid: standard
   data:
@@ -15,7 +15,7 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
 server:
   port: ${SERVER_PORT:8080}
@@ -39,9 +39,16 @@ management:
 
 # kafka topics
 app:
+  outbox:
+    publish-delay: ${OUTBOX_PUBLISH_DELAY:2000}
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+    cleanup:
+      retention: ${OUTBOX_RETENTION:7d}
+      delay: ${OUTBOX_CLEANUP_DELAY:3600000}
   kafka:
     topics:
       product-events:
         name: ${PRODUCT_EVENTS_TOPIC:product-events}
+        dlq-name: ${PRODUCT_EVENTS_DLQ_TOPIC:product-events-dlq}
         replication-factor: ${PRODUCT_EVENTS_TOPIC_REPLICATION_FACTOR:1}
         partitions: ${PRODUCT_EVENTS_TOPIC_PARTITIONS:3}

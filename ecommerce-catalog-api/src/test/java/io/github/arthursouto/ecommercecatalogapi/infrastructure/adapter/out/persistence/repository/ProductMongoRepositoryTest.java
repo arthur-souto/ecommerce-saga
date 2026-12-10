@@ -3,11 +3,13 @@ package io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.out.per
 import io.github.arthursouto.ecommercecatalogapi.domain.model.ProductDomain;
 import io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.out.persistence.data.SpringDataMongoRepository;
 import io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.out.persistence.document.ProductDocument;
+import io.github.arthursouto.ecommercecatalogapi.domain.exceptions.ConflictException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,6 +44,15 @@ class ProductMongoRepositoryTest {
         when(springDataMongoRepository.save(document)).thenReturn(document);
 
         assertThat(repository.save(domain)).isEqualTo(domain);
+    }
+
+    @Test
+    void translatesDuplicatedSkuIntoConflictException() {
+        when(springDataMongoRepository.save(document)).thenThrow(new DuplicateKeyException("E11000"));
+
+        assertThatThrownBy(() -> repository.save(domain))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("KB-001");
     }
 
     @Test

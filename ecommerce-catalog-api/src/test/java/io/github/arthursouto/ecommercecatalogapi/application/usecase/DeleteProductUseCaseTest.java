@@ -2,7 +2,7 @@ package io.github.arthursouto.ecommercecatalogapi.application.usecase;
 
 import io.github.arthursouto.ecommercecatalogapi.application.event.EventType;
 import io.github.arthursouto.ecommercecatalogapi.application.event.ProductEvent;
-import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductEventProducer;
+import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductEventOutputPort;
 import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductRepositoryOutputPort;
 import io.github.arthursouto.ecommercecatalogapi.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.ecommercecatalogapi.domain.model.ProductDomain;
@@ -12,12 +12,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.Mockito.doReturn;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,7 +39,10 @@ class DeleteProductUseCaseTest {
     private ProductRepositoryOutputPort repository;
 
     @Mock
-    private ProductEventProducer productEventProducer;
+    private ProductEventOutputPort productEventProducer;
+
+    @Spy
+    private DirectTransaction transaction;
 
     @InjectMocks
     private DeleteProductUseCase useCase;
@@ -81,6 +86,28 @@ class DeleteProductUseCaseTest {
 
         assertThatThrownBy(() -> useCase.deleteBySku("KB-404"))
                 .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(repository, never()).deleteBySku(any());
+        verifyNoInteractions(productEventProducer);
+    }
+
+    @Test
+    void deletesByIdOnlyInsideTransaction() {
+        when(repository.findById(product.id())).thenReturn(Optional.of(product));
+        doReturn(null).when(transaction).execute(any());
+
+        useCase.delete(product.id());
+
+        verify(repository, never()).deleteById(any());
+        verifyNoInteractions(productEventProducer);
+    }
+
+    @Test
+    void deletesBySkuOnlyInsideTransaction() {
+        when(repository.findBySku("KB-001")).thenReturn(Optional.of(product));
+        doReturn(null).when(transaction).execute(any());
+
+        useCase.deleteBySku("KB-001");
 
         verify(repository, never()).deleteBySku(any());
         verifyNoInteractions(productEventProducer);

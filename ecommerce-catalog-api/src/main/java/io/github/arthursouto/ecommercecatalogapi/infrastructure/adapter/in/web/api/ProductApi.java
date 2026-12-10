@@ -62,6 +62,8 @@ public interface ProductApi {
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "Product not found",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Concurrent modification, retry the request",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @PatchMapping("/sku/{sku}")
     ProductResponse update(@PathVariable("sku") String sku, @Valid @RequestBody UpdateProductRequest request);
 
@@ -69,12 +71,16 @@ public interface ProductApi {
     @ApiResponse(responseCode = "204", description = "Product deleted")
     @ApiResponse(responseCode = "404", description = "Product not found",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Concurrent modification, retry the request",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @DeleteMapping("/{id}")
     ResponseEntity<Void> delete(@PathVariable("id") UUID id);
 
     @Operation(summary = "Delete a product by SKU")
     @ApiResponse(responseCode = "204", description = "Product deleted")
     @ApiResponse(responseCode = "404", description = "Product not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Concurrent modification, retry the request",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @DeleteMapping("/sku/{sku}")
     ResponseEntity<Void> deleteBySku(@PathVariable("sku") String sku);

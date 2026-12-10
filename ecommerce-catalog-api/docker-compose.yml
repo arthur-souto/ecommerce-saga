@@ -1,20 +1,28 @@
 services:
   mongodb:
-    image: mongodb/mongodb-community-server:latest
+    image: mongodb/mongodb-atlas-local:8
     container_name: catalog-mongodb
+    hostname: catalog-mongodb
     ports:
       - "127.0.0.1:27017:27017"
     environment:
       MONGODB_INITDB_ROOT_USERNAME: admin
       MONGODB_INITDB_ROOT_PASSWORD: 1234
     volumes:
-      - mongo_data:/data/db
+      - mongo_rs_data:/data/db
+      - mongo_rs_config:/data/configdb
 
   kafka:
-    image: apache/kafka:latest
+    image: apache/kafka:4.3.1
     container_name: kafka
     ports:
+
+
       - "127.0.0.1:9092:9092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
 
 volumes:
-  mongo_data:
+  mongo_rs_data:
+  mongo_rs_config:
+  kafka_data:

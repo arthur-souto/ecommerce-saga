@@ -3,6 +3,7 @@ package io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.in.web.
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
@@ -10,6 +11,7 @@ import java.math.BigDecimal;
 public record UpdateProductRequest(
         @Schema(description = "Product name", example = "Mechanical Keyboard")
         @Pattern(regexp = "(?s).*\\S.*", message = "must not be blank")
+        @Size(max = 200)
         String name,
 
         @Schema(description = "Product description", example = "Tenkeyless, red switches")

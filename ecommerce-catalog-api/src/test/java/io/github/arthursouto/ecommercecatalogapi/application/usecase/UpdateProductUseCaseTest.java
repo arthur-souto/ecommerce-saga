@@ -3,7 +3,7 @@ package io.github.arthursouto.ecommercecatalogapi.application.usecase;
 import io.github.arthursouto.ecommercecatalogapi.application.command.UpdateProductCommand;
 import io.github.arthursouto.ecommercecatalogapi.application.event.EventType;
 import io.github.arthursouto.ecommercecatalogapi.application.event.ProductEvent;
-import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductEventProducer;
+import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductEventOutputPort;
 import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductRepositoryOutputPort;
 import io.github.arthursouto.ecommercecatalogapi.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.ecommercecatalogapi.domain.model.ProductDomain;
@@ -12,12 +12,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.Mockito.doReturn;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,7 +38,10 @@ class UpdateProductUseCaseTest {
     private ProductRepositoryOutputPort repository;
 
     @Mock
-    private ProductEventProducer productEventProducer;
+    private ProductEventOutputPort productEventProducer;
+
+    @Spy
+    private DirectTransaction transaction;
 
     @InjectMocks
     private UpdateProductUseCase useCase;
@@ -85,6 +90,17 @@ class UpdateProductUseCaseTest {
         assertThatThrownBy(() -> useCase.update(new UpdateProductCommand("KB-404", "Name", null, null)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("KB-404");
+
+        verify(repository, never()).save(any());
+        verifyNoInteractions(productEventProducer);
+    }
+
+    @Test
+    void writesOnlyInsideTransaction() {
+        when(repository.findBySku("KB-001")).thenReturn(Optional.of(current));
+        doReturn(null).when(transaction).execute(any());
+
+        useCase.update(new UpdateProductCommand("KB-001", "New name", null, null));
 
         verify(repository, never()).save(any());
         verifyNoInteractions(productEventProducer);
