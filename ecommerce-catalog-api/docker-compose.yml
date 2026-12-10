@@ -10,5 +10,11 @@ services:
     volumes:
       - mongo_data:/data/db
 
+  kafka:
+    image: apache/kafka:latest
+    container_name: kafka
+    ports:
+      - "127.0.0.1:9092:9092"
+
 volumes:
   mongo_data:

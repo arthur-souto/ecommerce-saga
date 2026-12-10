@@ -1,11 +1,16 @@
 package io.github.arthursouto.ecommercecatalogapi.application.usecase;
 
 import io.github.arthursouto.ecommercecatalogapi.application.command.CreateProductCommand;
+import io.github.arthursouto.ecommercecatalogapi.application.event.EventType;
+import io.github.arthursouto.ecommercecatalogapi.application.event.ProductEvent;
+import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductEventProducer;
 import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductRepositoryOutputPort;
 import io.github.arthursouto.ecommercecatalogapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.ecommercecatalogapi.domain.model.ProductDomain;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -17,8 +22,10 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +36,9 @@ class CreateProductUseCaseTest {
 
     @Mock
     private ProductRepositoryOutputPort repository;
+
+    @Mock
+    private ProductEventProducer productEventProducer;
 
     @InjectMocks
     private CreateProductUseCase useCase;
@@ -49,6 +59,24 @@ class CreateProductUseCaseTest {
     }
 
     @Test
+    void publishesCreatedEventAfterSaving() {
+        when(repository.findBySku("KB-001")).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductDomain created = useCase.create(command);
+
+        ArgumentCaptor<ProductEvent> event = ArgumentCaptor.forClass(ProductEvent.class);
+        InOrder order = inOrder(repository, productEventProducer);
+        order.verify(repository).save(created);
+        order.verify(productEventProducer).publishProductEvent(event.capture());
+        assertThat(event.getValue().eventId()).isNotNull();
+        assertThat(event.getValue().productId()).isEqualTo(created.id());
+        assertThat(event.getValue().sku()).isEqualTo("KB-001");
+        assertThat(event.getValue().name()).isEqualTo("Keyboard");
+        assertThat(event.getValue().eventType()).isEqualTo(EventType.PRODUCT_CREATED);
+    }
+
+    @Test
     void rejectsDuplicatedSku() {
         ProductDomain existing =
                 new ProductDomain(UUID.randomUUID(), "KB-001", "Old", null, BigDecimal.TEN);
@@ -59,5 +87,17 @@ class CreateProductUseCaseTest {
                 .hasMessageContaining("KB-001");
 
         verify(repository, never()).save(any());
+        verifyNoInteractions(productEventProducer);
+    }
+
+    @Test
+    void doesNotPublishEventWhenSaveFails() {
+        when(repository.findBySku("KB-001")).thenReturn(Optional.empty());
+        when(repository.save(any())).thenThrow(new IllegalStateException("database down"));
+
+        assertThatThrownBy(() -> useCase.create(command))
+                .isInstanceOf(IllegalStateException.class);
+
+        verifyNoInteractions(productEventProducer);
     }
 }

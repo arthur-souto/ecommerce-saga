@@ -11,6 +11,12 @@ spring:
       representation:
         big-decimal: decimal128
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+
 server:
   port: ${SERVER_PORT:8080}
 
@@ -29,3 +35,13 @@ management:
     web:
       exposure:
         include: health
+
+
+# kafka topics
+app:
+  kafka:
+    topics:
+      product-events:
+        name: ${PRODUCT_EVENTS_TOPIC:product-events}
+        replication-factor: ${PRODUCT_EVENTS_TOPIC_REPLICATION_FACTOR:1}
+        partitions: ${PRODUCT_EVENTS_TOPIC_PARTITIONS:3}

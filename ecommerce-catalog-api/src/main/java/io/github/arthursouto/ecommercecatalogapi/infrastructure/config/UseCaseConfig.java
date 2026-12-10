@@ -4,6 +4,7 @@ import io.github.arthursouto.ecommercecatalogapi.application.port.in.CreateProdu
 import io.github.arthursouto.ecommercecatalogapi.application.port.in.DeleteProductInputPort;
 import io.github.arthursouto.ecommercecatalogapi.application.port.in.QueryProductInputPort;
 import io.github.arthursouto.ecommercecatalogapi.application.port.in.UpdateProductInputPort;
+import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductEventProducer;
 import io.github.arthursouto.ecommercecatalogapi.application.port.out.ProductRepositoryOutputPort;
 import io.github.arthursouto.ecommercecatalogapi.application.usecase.CreateProductUseCase;
 import io.github.arthursouto.ecommercecatalogapi.application.usecase.DeleteProductUseCase;
@@ -16,18 +17,18 @@ import org.springframework.context.annotation.Configuration;
 public class UseCaseConfig {
 
     @Bean
-    public CreateProductInputPort createProductInputPort(ProductRepositoryOutputPort repository) {
-        return new CreateProductUseCase(repository);
+    public CreateProductInputPort createProductInputPort(ProductRepositoryOutputPort repository, ProductEventProducer productEventProducer) {
+        return new CreateProductUseCase(repository, productEventProducer);
     }
 
     @Bean
-    public UpdateProductInputPort updateProductInputPort(ProductRepositoryOutputPort repository) {
-        return new UpdateProductUseCase(repository);
+    public UpdateProductInputPort updateProductInputPort(ProductRepositoryOutputPort repository, ProductEventProducer productEventProducer) {
+        return new UpdateProductUseCase(repository, productEventProducer);
     }
 
     @Bean
-    public DeleteProductInputPort deleteProductInputPort(ProductRepositoryOutputPort repository) {
-        return new DeleteProductUseCase(repository);
+    public DeleteProductInputPort deleteProductInputPort(ProductRepositoryOutputPort repository, ProductEventProducer productEventProducer) {
+        return new DeleteProductUseCase(repository, productEventProducer);
     }
 
     @Bean
