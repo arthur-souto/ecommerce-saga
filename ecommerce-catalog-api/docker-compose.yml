@@ -1,0 +1,14 @@
+services:
+  mongodb:
+    image: mongodb/mongodb-community-server:latest
+    container_name: catalog-mongodb
+    ports:
+      - "127.0.0.1:27017:27017"
+    environment:
+      MONGODB_INITDB_ROOT_USERNAME: admin
+      MONGODB_INITDB_ROOT_PASSWORD: 1234
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  mongo_data:

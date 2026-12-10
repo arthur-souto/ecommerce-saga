@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: ecommerce-catalog-api
+  mongodb:
+    uri: ${MONGO_DB_URL_CONNECTION:mongodb://admin:1234@localhost:27017/catalog_db?authSource=admin}
+    representation:
+      uuid: standard
+  data:
+    mongodb:
+      auto-index-creation: true
+      representation:
+        big-decimal: decimal128
+
+server:
+  port: ${SERVER_PORT:8080}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+    try-it-out-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
