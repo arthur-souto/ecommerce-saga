@@ -25,10 +25,10 @@ public class DeleteProductUseCase implements DeleteProductInputPort {
 
     @Override
     public void delete(UUID id) {
-        ProductDomain find = repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product", id));
-
         transactionOutputPort.execute(() -> {
+            ProductDomain find = repository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Product", id));
+
             repository.deleteById(id);
 
             productEventProducer.publishProductEvent(
@@ -41,10 +41,11 @@ public class DeleteProductUseCase implements DeleteProductInputPort {
 
     @Override
     public void deleteBySku(String sku) {
-        ProductDomain find = repository.findBySku(sku)
-                .orElseThrow(() -> new ResourceNotFoundException("Product", sku));
-
         transactionOutputPort.execute(() -> {
+            ProductDomain find = repository.findBySku(sku)
+                    .orElseThrow(() -> new ResourceNotFoundException("Product", sku));
+
+
             repository.deleteBySku(sku);
             productEventProducer.publishProductEvent(
                     ProductEventMapper.toEvent(find, EventType.PRODUCT_DELETED)

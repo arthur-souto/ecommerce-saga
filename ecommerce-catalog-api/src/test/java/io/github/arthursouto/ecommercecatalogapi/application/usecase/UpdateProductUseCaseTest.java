@@ -96,13 +96,11 @@ class UpdateProductUseCaseTest {
     }
 
     @Test
-    void writesOnlyInsideTransaction() {
-        when(repository.findBySku("KB-001")).thenReturn(Optional.of(current));
+    void accessesRepositoryOnlyInsideTransaction() {
         doReturn(null).when(transaction).execute(any());
 
         useCase.update(new UpdateProductCommand("KB-001", "New name", null, null));
 
-        verify(repository, never()).save(any());
-        verifyNoInteractions(productEventProducer);
+        verifyNoInteractions(repository, productEventProducer);
     }
 }

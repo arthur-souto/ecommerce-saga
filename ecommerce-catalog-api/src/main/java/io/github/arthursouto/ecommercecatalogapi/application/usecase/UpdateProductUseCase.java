@@ -24,10 +24,10 @@ public class UpdateProductUseCase implements UpdateProductInputPort {
 
     @Override
     public ProductDomain update(UpdateProductCommand command) {
-        ProductDomain current = repository.findBySku(command.sku())
-                .orElseThrow(() -> new ResourceNotFoundException("Product", command.sku()));
-
         return transactionOutputPort.execute(() -> {
+            ProductDomain current = repository.findBySku(command.sku())
+                    .orElseThrow(() -> new ResourceNotFoundException("Product", command.sku()));
+
             ProductDomain saved = repository.save(new ProductDomain(
                     current.id(),
                     current.sku(),

@@ -92,25 +92,21 @@ class DeleteProductUseCaseTest {
     }
 
     @Test
-    void deletesByIdOnlyInsideTransaction() {
-        when(repository.findById(product.id())).thenReturn(Optional.of(product));
+    void accessesRepositoryOnlyInsideTransactionWhenDeletingById() {
         doReturn(null).when(transaction).execute(any());
 
         useCase.delete(product.id());
 
-        verify(repository, never()).deleteById(any());
-        verifyNoInteractions(productEventProducer);
+        verifyNoInteractions(repository, productEventProducer);
     }
 
     @Test
-    void deletesBySkuOnlyInsideTransaction() {
-        when(repository.findBySku("KB-001")).thenReturn(Optional.of(product));
+    void accessesRepositoryOnlyInsideTransactionWhenDeletingBySku() {
         doReturn(null).when(transaction).execute(any());
 
         useCase.deleteBySku("KB-001");
 
-        verify(repository, never()).deleteBySku(any());
-        verifyNoInteractions(productEventProducer);
+        verifyNoInteractions(repository, productEventProducer);
     }
 
     private void assertDeletedEvent(InOrder order) {
