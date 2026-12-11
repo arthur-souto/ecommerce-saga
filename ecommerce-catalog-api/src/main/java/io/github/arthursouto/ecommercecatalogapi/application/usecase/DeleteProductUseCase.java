@@ -45,7 +45,6 @@ public class DeleteProductUseCase implements DeleteProductInputPort {
             ProductDomain find = repository.findBySku(sku)
                     .orElseThrow(() -> new ResourceNotFoundException("Product", sku));
 
-
             repository.deleteBySku(sku);
             productEventProducer.publishProductEvent(
                     ProductEventMapper.toEvent(find, EventType.PRODUCT_DELETED)

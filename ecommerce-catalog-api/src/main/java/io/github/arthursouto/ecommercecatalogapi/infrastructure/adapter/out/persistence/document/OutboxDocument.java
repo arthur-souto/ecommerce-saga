@@ -1,6 +1,7 @@
 package io.github.arthursouto.ecommercecatalogapi.infrastructure.adapter.out.persistence.document;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -8,6 +9,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Document(collection = "outbox")
+@CompoundIndex(name = "outbox_pending_idx", def = "{'publishedAt': 1, 'failedAt': 1, 'createdAt': 1}")
 public record OutboxDocument(
         @Id UUID id,
         @Indexed
