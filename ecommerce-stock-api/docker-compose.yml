@@ -1,0 +1,17 @@
+services:
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8
+    container_name: stock-mongodb
+    hostname: stock-mongodb
+    ports:
+      - "127.0.0.1:27018:27017"
+    environment:
+      MONGODB_INITDB_ROOT_USERNAME: admin
+      MONGODB_INITDB_ROOT_PASSWORD: 1234
+    volumes:
+      - stock_mongo_data:/data/db
+      - stock_mongo_config:/data/configdb
+
+volumes:
+  stock_mongo_data:
+  stock_mongo_config:
