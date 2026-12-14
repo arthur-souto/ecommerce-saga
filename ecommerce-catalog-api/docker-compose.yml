@@ -12,17 +12,6 @@ services:
       - mongo_rs_data:/data/db
       - mongo_rs_config:/data/configdb
 
-  kafka:
-    image: apache/kafka:4.3.1
-    container_name: kafka
-    ports:
-
-
-      - "127.0.0.1:9092:9092"
-    volumes:
-      - kafka_data:/var/lib/kafka/data
-
 volumes:
   mongo_rs_data:
   mongo_rs_config:
-  kafka_data:

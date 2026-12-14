@@ -20,7 +20,10 @@ Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), co
 
 Pré-requisitos: Java 25 e Docker.
 
+O Kafka é compartilhado entre os serviços e fica no `docker-compose.yml` da raiz do repositório; o MongoDB fica no compose deste serviço.
+
 ```shell
+docker compose -f ../docker-compose.yml up -d
 docker compose up -d
 ./mvnw spring-boot:run
 ```
