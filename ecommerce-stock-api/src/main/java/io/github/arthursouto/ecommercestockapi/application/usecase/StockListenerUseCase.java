@@ -10,6 +10,7 @@ import io.github.arthursouto.ecommercestockapi.domain.model.ProductEventDomain;
 import io.github.arthursouto.ecommercestockapi.domain.model.StockDomain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 
@@ -34,19 +35,37 @@ public class StockListenerUseCase implements StockListenerInputPort {
     public void listen(ProductEventDomain eventDomain) {
         LOGGER.info("Processing event: {}", eventDomain);
 
-        if(processedEventRepository.existsByEventId(eventDomain.eventId())) {
-            LOGGER.info("Event already processed: {}", eventDomain.eventId());
-            return;
+        try {
+            transactionalOutputPort.execute(() -> {
+                if (processedEventRepository.existsByEventId(eventDomain.eventId())) {
+                    LOGGER.info("Event already processed: {}", eventDomain.eventId());
+                    return null;
+                }
+
+                switch (eventDomain.eventType()) {
+                    case PRODUCT_CREATED -> handleProductCreatedEvent(eventDomain);
+                    case PRODUCT_UPDATED -> handleProductUpdatedEvent(eventDomain);
+                    case PRODUCT_DELETED -> handleProductDeletedEvent(eventDomain);
+                }
+
+                processedEventRepository.register(
+                        new ProcessedEventDomain(eventDomain.eventId(), Instant.now())
+                );
+
+                LOGGER.info("Event processed successfully: {}", eventDomain.eventId());
+
+                return null;
+            });
         }
 
-        switch (eventDomain.eventType()) {
-            case PRODUCT_CREATED -> handleProductCreatedEvent(eventDomain);
-            case PRODUCT_UPDATED -> handleProductUpdatedEvent(eventDomain);
-            case PRODUCT_DELETED -> handleProductDeletedEvent(eventDomain);
+        catch (DataIntegrityViolationException e) {
+            LOGGER.info("Event processed concurrently: {}", eventDomain.eventId());
         }
     }
 
     private void handleProductCreatedEvent(ProductEventDomain eventDomain) {
+        LOGGER.info("Handling product created event: {}", eventDomain);
+
         StockDomain stockDomain = new StockDomain(
                 eventDomain.productId(),
                 eventDomain.name(),
@@ -55,53 +74,29 @@ public class StockListenerUseCase implements StockListenerInputPort {
                 INITIAL_STOCK_QUANTITY,
                 true
         );
-
-        ProcessedEventDomain processedEventDomain = new ProcessedEventDomain(
-                eventDomain.eventId(),
-                Instant.now()
-        );
-
-        transactionalOutputPort.execute(() -> {
-            processedEventRepository.register(processedEventDomain);
-            return stockRepository.save(stockDomain);
-        });
+        stockRepository.save(stockDomain);
     }
 
     private void handleProductUpdatedEvent(ProductEventDomain eventDomain) {
-        ProcessedEventDomain processedEventDomain = new ProcessedEventDomain(
-                eventDomain.eventId(),
-                Instant.now()
+        LOGGER.info("Handling product updated event: {}", eventDomain);
+
+        StockDomain current = stockRepository.findById(eventDomain.productId())
+                .orElseThrow(() -> new ResourceNotFoundException("Stock", eventDomain.productId()));
+
+        StockDomain updated = new StockDomain(
+                current.id(),
+                eventDomain.name(),
+                eventDomain.sku(),
+                current.available(),
+                current.reserved(),
+                current.active()
         );
-
-        transactionalOutputPort.execute(() -> {
-            processedEventRepository.register(processedEventDomain);
-
-            StockDomain current = stockRepository.findById(eventDomain.productId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Stock", eventDomain.productId()));
-
-            StockDomain updated = new StockDomain(
-                    current.id(),
-                    eventDomain.name(),
-                    eventDomain.sku(),
-                    current.available(),
-                    current.reserved(),
-                    current.active()
-            );
-
-            return stockRepository.update(updated);
-        });
+        stockRepository.update(updated);
     }
 
     private void handleProductDeletedEvent(ProductEventDomain eventDomain) {
-        ProcessedEventDomain processedEventDomain = new ProcessedEventDomain(
-                eventDomain.eventId(),
-                Instant.now()
-        );
+        LOGGER.info("Handling product deleted event: {}", eventDomain);
 
-        transactionalOutputPort.execute(() -> {
-            processedEventRepository.register(processedEventDomain);
-            stockRepository.deleteById(eventDomain.productId());
-            return null;
-        });
+        stockRepository.deleteById(eventDomain.productId());
     }
 }
