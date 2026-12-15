@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: ecommerce-order-api
+  mongodb:
+    uri: ${MONGO_DB_URL_CONNECTION:mongodb://admin:1234@localhost:27019/order_db?authSource=admin&directConnection=true}
+    representation:
+      uuid: standard
+  data:
+    mongodb:
+      auto-index-creation: true
+      representation:
+        big-decimal: decimal128
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+server:
+  port: ${SERVER_PORT:8082}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+    try-it-out-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  outbox:
+    publish-delay: ${OUTBOX_PUBLISH_DELAY:2000}
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+    cleanup:
+      retention: ${OUTBOX_RETENTION:7d}
+      delay: ${OUTBOX_CLEANUP_DELAY:3600000}
+  kafka:
+    topics:
+      stock-events:
+        name: ${STOCK_EVENTS_TOPIC:stock-events}
+      order-events:
+        name: ${ORDER_EVENTS_TOPIC:order-events}
+        dlq-name: ${ORDER_EVENTS_DLQ_TOPIC:order-events-dlq}
+        replication-factor: ${ORDER_EVENTS_TOPIC_REPLICATION_FACTOR:1}
+        partitions: ${ORDER_EVENTS_TOPIC_PARTITIONS:3}
+    consumer-groups:
+      order-listener: ${ORDER_LISTENER_GROUP_ID:order-listener}

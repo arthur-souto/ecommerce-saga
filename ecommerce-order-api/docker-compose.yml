@@ -1,0 +1,17 @@
+services:
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8
+    container_name: order-mongodb
+    hostname: order-mongodb
+    ports:
+      - "127.0.0.1:27019:27017"
+    environment:
+      MONGODB_INITDB_ROOT_USERNAME: admin
+      MONGODB_INITDB_ROOT_PASSWORD: 1234
+    volumes:
+      - order_mongo_data:/data/db
+      - order_mongo_config:/data/configdb
+
+volumes:
+  order_mongo_data:
+  order_mongo_config:
