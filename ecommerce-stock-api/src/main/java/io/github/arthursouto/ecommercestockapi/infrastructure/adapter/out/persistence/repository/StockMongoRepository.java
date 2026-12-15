@@ -2,6 +2,7 @@ package io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persi
 
 import io.github.arthursouto.ecommercestockapi.application.port.out.StockRepositoryOutputPort;
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.ConflictException;
+import io.github.arthursouto.ecommercestockapi.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.ecommercestockapi.domain.model.StockDomain;
 import io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persistence.data.SpringDataStockRepository;
 import io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persistence.mapper.StockDocumentMapper;
@@ -35,8 +36,30 @@ public class StockMongoRepository implements StockRepositoryOutputPort {
     }
 
     @Override
+    public StockDomain update(StockDomain stock) {
+        if (!springDataStockRepository.existsById(stock.id())) {
+            throw new ResourceNotFoundException("Stock", stock.id());
+        }
+        return save(stock);
+    }
+
+    @Override
+    public void deleteById(UUID id) {
+        if (!springDataStockRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Stock", id);
+        }
+        springDataStockRepository.deleteById(id);
+    }
+
+    @Override
     public Optional<StockDomain> findById(UUID id) {
         return springDataStockRepository.findById(id)
+                .map(StockDocumentMapper::toDomain);
+    }
+
+    @Override
+    public Page<StockDomain> findAll(Pageable pageable) {
+        return springDataStockRepository.findAll(pageable)
                 .map(StockDocumentMapper::toDomain);
     }
 

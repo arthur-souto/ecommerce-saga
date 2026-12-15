@@ -35,7 +35,7 @@ public class StockListener {
         try {
             return OBJECT_MAPPER.readValue(message, ProductEventDomain.class);
         } catch (JacksonException e) {
-            throw new InvalidEventException("Mensagem inválida");
+            throw new InvalidEventException("Failed to parse event message: " + message);
         }
     }
 }

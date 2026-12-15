@@ -12,7 +12,13 @@ public interface StockRepositoryOutputPort {
 
     StockDomain save(StockDomain stock);
 
+    StockDomain update(StockDomain stock);
+
+    void deleteById(UUID id);
+
     Optional<StockDomain> findById(UUID id);
+
+    Page<StockDomain> findAll(Pageable pageable);
 
     Page<StockDomain> findAllById(List<UUID> ids, Pageable pageable);
 }

@@ -1,4 +1,4 @@
-package io.github.arthursouto.ecommercestockapi.infrastructure.adapter.in.web;
+package io.github.arthursouto.ecommercestockapi.infrastructure.adapter.in.web.handler;
 
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.ConflictException;
