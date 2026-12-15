@@ -5,10 +5,15 @@ import io.github.arthursouto.ecommercestockapi.domain.exceptions.ConflictExcepti
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.ecommercestockapi.domain.model.StockDomain;
 import io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persistence.data.SpringDataStockRepository;
+import io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persistence.document.StockDocument;
 import io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persistence.mapper.StockDocumentMapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -19,9 +24,11 @@ import java.util.UUID;
 public class StockMongoRepository implements StockRepositoryOutputPort {
 
     private final SpringDataStockRepository springDataStockRepository;
+    private final MongoTemplate mongoTemplate;
 
-    public StockMongoRepository(SpringDataStockRepository springDataStockRepository) {
+    public StockMongoRepository(SpringDataStockRepository springDataStockRepository, MongoTemplate mongoTemplate) {
         this.springDataStockRepository = springDataStockRepository;
+        this.mongoTemplate = mongoTemplate;
     }
 
     @Override
@@ -58,6 +65,13 @@ public class StockMongoRepository implements StockRepositoryOutputPort {
     }
 
     @Override
+    public List<StockDomain> findByIds(List<UUID> ids) {
+        return springDataStockRepository.findAllById(ids).stream()
+                .map(StockDocumentMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public Page<StockDomain> findAll(Pageable pageable) {
         return springDataStockRepository.findAll(pageable)
                 .map(StockDocumentMapper::toDomain);
@@ -67,5 +81,17 @@ public class StockMongoRepository implements StockRepositoryOutputPort {
     public Page<StockDomain> findAllById(List<UUID> ids, Pageable pageable) {
         return springDataStockRepository.findByIdIn(ids, pageable)
                 .map(StockDocumentMapper::toDomain);
+    }
+
+    @Override
+    public boolean tryReserve(UUID productId, int quantity) {
+        Query query = new Query(Criteria.where("_id").is(productId)
+                .and("active").is(true)
+                .and("available").gte(quantity)
+        );
+
+        Update update = new Update().inc("available", -quantity).inc("reserved", quantity);
+        return mongoTemplate.updateFirst(query, update, StockDocument.class)
+                .getModifiedCount() == 1;
     }
 }

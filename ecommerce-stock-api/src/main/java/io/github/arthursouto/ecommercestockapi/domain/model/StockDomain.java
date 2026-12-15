@@ -10,4 +10,12 @@ public record StockDomain(
         int reserved,
         boolean active
 ) {
+
+    public boolean canReserve(int quantity) {
+        return active && available >= quantity;
+    }
+
+    public StockDomain reserve(int quantity) {
+        return new StockDomain(id, name, sku, available - quantity, reserved + quantity, active);
+    }
 }

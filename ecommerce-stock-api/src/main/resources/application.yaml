@@ -26,9 +26,23 @@ management:
         include: health
 
 app:
+  outbox:
+    publish-delay: ${OUTBOX_PUBLISH_DELAY:2000}
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+    cleanup:
+      retention: ${OUTBOX_RETENTION:7d}
+      delay: ${OUTBOX_CLEANUP_DELAY:3600000}
   kafka:
     topics:
+      stock-events:
+        name: ${STOCK_EVENTS_TOPIC:stock-events}
+        dlq-name: ${STOCK_EVENTS_DLQ_TOPIC:stock-events-dlq}
+        replication-factor: ${STOCK_EVENTS_TOPIC_REPLICATION_FACTOR:1}
+        partitions: ${STOCK_EVENTS_TOPIC_PARTITIONS:3}
       product-events:
         name: ${PRODUCT_EVENTS_TOPIC:product-events}
+      order-events:
+        name: ${ORDER_EVENTS_TOPIC:order-events}
     consumer-groups:
       stock-listener: ${STOCK_LISTENER_GROUP_ID:stock-listener}
+      stock-order-listener: ${STOCK_ORDER_LISTENER_GROUP_ID:stock-order-listener}

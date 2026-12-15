@@ -1,6 +1,6 @@
 package io.github.arthursouto.ecommercestockapi.infrastructure.adapter.in.listener;
 
-import io.github.arthursouto.ecommercestockapi.application.usecase.StockListenerUseCase;
+import io.github.arthursouto.ecommercestockapi.application.port.in.StockListenerInputPort;
 import tools.jackson.core.JacksonException;
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.InvalidEventException;
 import io.github.arthursouto.ecommercestockapi.domain.model.ProductEventDomain;
@@ -11,15 +11,15 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
-public class StockListener {
+public class StockCatalogListener {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(StockListener.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(StockCatalogListener.class);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-    private final StockListenerUseCase stockListenerUseCase;
+    private final StockListenerInputPort stockListenerInputPort;
 
-    public StockListener(StockListenerUseCase stockListenerUseCase) {
-        this.stockListenerUseCase = stockListenerUseCase;
+    public StockCatalogListener(StockListenerInputPort stockListenerInputPort) {
+        this.stockListenerInputPort = stockListenerInputPort;
     }
 
     @KafkaListener(
@@ -27,8 +27,8 @@ public class StockListener {
             groupId = "${app.kafka.consumer-groups.stock-listener}"
     )
     public void listen(String message) {
-        LOGGER.info("Received message from Kafka: {}", message);
-        stockListenerUseCase.listen(parse(message));
+        LOGGER.info("Received message from Kafka-Catalog-Context: {}", message);
+        stockListenerInputPort.listen(parse(message));
     }
 
     private ProductEventDomain parse(String message) {

@@ -18,7 +18,11 @@ public interface StockRepositoryOutputPort {
 
     Optional<StockDomain> findById(UUID id);
 
+    List<StockDomain> findByIds(List<UUID> ids);
+
     Page<StockDomain> findAll(Pageable pageable);
 
     Page<StockDomain> findAllById(List<UUID> ids, Pageable pageable);
+
+    boolean tryReserve(UUID productId, int quantity);
 }

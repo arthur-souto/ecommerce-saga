@@ -1,6 +1,6 @@
 package io.github.arthursouto.ecommercestockapi.infrastructure.adapter.in.listener;
 
-import io.github.arthursouto.ecommercestockapi.application.usecase.StockListenerUseCase;
+import io.github.arthursouto.ecommercestockapi.application.port.in.StockListenerInputPort;
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.InvalidEventException;
 import io.github.arthursouto.ecommercestockapi.domain.model.ProductEventDomain;
 import io.github.arthursouto.ecommercestockapi.domain.model.ProductEventType;
@@ -20,10 +20,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class StockListenerTest {
 
     @Mock
-    private StockListenerUseCase stockListenerUseCase;
+    private StockListenerInputPort stockListenerInputPort;
 
     @InjectMocks
-    private StockListener listener;
+    private StockCatalogListener listener;
 
     @Test
     void shouldParseMessageAndDelegateToUseCase() {
@@ -35,7 +35,7 @@ class StockListenerTest {
 
         listener.listen(message);
 
-        verify(stockListenerUseCase).listen(
+        verify(stockListenerInputPort).listen(
                 new ProductEventDomain(eventId, productId, "Keyboard", "KB-001", ProductEventType.PRODUCT_CREATED)
         );
     }
@@ -45,7 +45,7 @@ class StockListenerTest {
         assertThatThrownBy(() -> listener.listen("not-a-json"))
                 .isInstanceOf(InvalidEventException.class);
 
-        verifyNoInteractions(stockListenerUseCase);
+        verifyNoInteractions(stockListenerInputPort);
     }
 
     @Test
@@ -57,6 +57,6 @@ class StockListenerTest {
         assertThatThrownBy(() -> listener.listen(message))
                 .isInstanceOf(InvalidEventException.class);
 
-        verifyNoInteractions(stockListenerUseCase);
+        verifyNoInteractions(stockListenerInputPort);
     }
 }
