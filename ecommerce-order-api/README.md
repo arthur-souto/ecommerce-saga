@@ -21,20 +21,21 @@ Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), co
 ```
 domain
 ├── exceptions            exceções de domínio
-└── model                 OrderDomain, OrderItemDomain, OrderStatus, OrderEvent, TypeOperation
+└── model                 OrderDomain, OrderItemDomain, OrderStatus, OrderEvent, TypeOperation, StockEvent, ProcessedEventDomain
 application
 ├── command               CreateOrderCommand, CreateOrderItemCommand (com Bean Validation)
 ├── mapper                OrderMapper, OrderEventMapper
-├── port.in               CreateOrderInputPort, OrderListenerInputPort
-├── port.out              OrderRepositoryOutputPort, OrderEventOutputPort, TransactionalOutputPort
-└── usecase               CreateOrderUseCase, OrderListenerUseCase
+├── port.in               CreateOrderInputPort, QueryOrderInputPort, CancelOrderInputPort, OrderListenerInputPort
+├── port.out              OrderRepositoryOutputPort, ProcessedEventRepositoryOutputPort, OrderEventOutputPort,
+│                         TransactionalOutputPort
+└── usecase               CreateOrderUseCase, QueryOrderUseCase, CancelOrderUseCase, OrderListenerUseCase
 infrastructure
 ├── adapter.in.web        OrderApi, OrderController, DTOs, OrderWebMapper, GlobalExceptionHandler
 ├── adapter.in.listener   OrderListener (consumer do tópico stock-events)
 ├── adapter.messaging.outbox   OrderOutboxAdapter, OutboxPublisher, OutboxCleanupJob
 ├── adapter.out.persistence    documentos, mapper e repositórios Mongo
 ├── adapter.transaction   MongoTransactionAdapter
-└── config                UseCaseConfig, KafkaTopicConfig, OutboxConfig, OpenApiConfig
+└── config                UseCaseConfig, KafkaConfig, KafkaTopicConfig, OutboxConfig, OpenApiConfig
 ```
 
 ## Como rodar
@@ -91,6 +92,18 @@ As respostas de erro seguem `application/problem+json` (RFC 9457). Nas falhas de
 
 A validação fica na entrada: o request do controller e o command da aplicação. O use case não valida.
 
+### `GET /api/v1/orders`
+
+Lista os pedidos com paginação (`page`, `size`, `sort`). Sem parâmetros, traz 20 por página, do mais novo para o mais antigo.
+
+### `GET /api/v1/orders/{orderId}`
+
+Retorna o pedido. Responde 404 se ele não existe e 400 se o id não é um UUID.
+
+### `POST /api/v1/orders/{orderId}/cancel`
+
+Cancela um pedido `PENDING` e grava o `ORDER_CANCELED` no outbox. Cancelar um pedido já cancelado responde 200 sem publicar de novo. Um pedido `CONFIRMED` responde 409.
+
 ## Eventos
 
 O evento é publicado no tópico `order-events`, com o id do pedido como chave da mensagem.
@@ -105,9 +118,24 @@ O evento é publicado no tópico `order-events`, com o id do pedido como chave d
 }
 ```
 
-`typeOperation` aceita `ORDER_CREATED`, `ORDER_CONFIRMED` e `ORDER_CANCELED`. Hoje só `ORDER_CREATED` é emitido.
+| `typeOperation` | Quando é emitido |
+|---|---|
+| `ORDER_CREATED` | Pedido criado |
+| `ORDER_CONFIRMED` | Estoque reservado |
+| `ORDER_CANCELED` | Estoque rejeitado ou cancelamento pelo cliente |
 
-O serviço também consome o tópico `stock-events` (grupo `order-listener`), mas o `OrderListenerUseCase` ainda é um stub.
+### Eventos consumidos
+
+O serviço consome o tópico `stock-events` (grupo `order-listener`):
+
+| `typeOperation` | Efeito em um pedido `PENDING` |
+|---|---|
+| `STOCK_RESERVED` | Passa para `CONFIRMED` e publica `ORDER_CONFIRMED` |
+| `STOCK_REJECTED` | Passa para `CANCELLED` e publica `ORDER_CANCELED` |
+
+Um pedido fora de `PENDING` não muda. O `eventId` é registrado em `processed_events` na mesma transação, e eventos repetidos são ignorados.
+
+Uma falha no consumo é retentada 3 vezes, com 1 segundo de intervalo, e depois vai para `stock-events-dlq`. Mensagens ilegíveis vão direto.
 
 ### Outbox
 
@@ -132,6 +160,7 @@ Todas as propriedades têm valor padrão e podem ser sobrescritas por variável 
 | `ORDER_EVENTS_TOPIC_PARTITIONS` | `3` |
 | `ORDER_EVENTS_TOPIC_REPLICATION_FACTOR` | `1` |
 | `STOCK_EVENTS_TOPIC` | `stock-events` |
+| `STOCK_EVENTS_DLQ_TOPIC` | `stock-events-dlq` |
 | `ORDER_LISTENER_GROUP_ID` | `order-listener` |
 | `OUTBOX_PUBLISH_DELAY` | `2000` (ms) |
 | `OUTBOX_MAX_ATTEMPTS` | `10` |
@@ -140,7 +169,12 @@ Todas as propriedades têm valor padrão e podem ser sobrescritas por variável 
 
 ## Testes
 
-Os testes unitários não precisam de Mongo nem de Kafka. Cobrem mappers, use case, validação dos commands, controller (`@WebMvcTest`), adapters de persistência e transação, outbox (publisher, cleanup e adapter) e configurações.
+| Comando | O que roda | Precisa de Docker |
+|---|---|---|
+| `./mvnw clean test` | Testes unitários, de camada web e de arquitetura | Não |
+| `./mvnw clean verify` | Os anteriores e os testes de integração | Sim |
+
+Os de integração (`*IT`, no pacote `integration`) sobem MongoDB e Kafka com Testcontainers, sem usar os containers nem os dados do `docker-compose.yml`. O `OrderSagaIT` cobre o consumo de `stock-events`, os eventos publicados, a DLQ e as consultas HTTP. O `OrderConcurrencyIT` cobre o cancelamento simultâneo à reserva e o rollback do pedido com o outbox.
 
 ## Fitness functions
 

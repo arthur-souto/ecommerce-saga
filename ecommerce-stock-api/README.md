@@ -131,7 +131,13 @@ Publicados pelo order-api.
 }
 ```
 
-Só `ORDER_CREATED` é tratado. Para cada pedido, o serviço soma os itens repetidos do mesmo produto e decide:
+| `typeOperation` | Efeito |
+|---|---|
+| `ORDER_CREATED` | Reserva o estoque ou rejeita o pedido |
+| `ORDER_CONFIRMED` | Marca a reserva como `CONFIRMED` e baixa `reserved` |
+| `ORDER_CANCELED` | Marca a reserva como `CANCELED` e devolve a quantidade para `available`. Sem reserva, é ignorado |
+
+No `ORDER_CREATED`, o serviço soma os itens repetidos do mesmo produto e decide:
 
 1. Produto sem estoque cadastrado: publica `STOCK_REJECTED` com `PRODUCT_NOT_FOUND`.
 2. Estoque inativo ou com `available` menor que o pedido: publica `STOCK_REJECTED` com `INSUFFICIENT_STOCK` e a lista de itens indisponíveis.
@@ -145,7 +151,7 @@ Cada evento consumido é registrado por `eventId` na mesma transação Mongo que
 
 ### Retry e dead letter
 
-O `KafkaConfig` configura um `DefaultErrorHandler` com 3 retentativas, 1 segundo entre elas, e publica o que continua falhando no tópico `<tópico>.DLT`. `InvalidEventException`, de mensagens que não são JSON válido, não é retentada e vai direto para a DLT.
+O `KafkaConfig` configura um `DefaultErrorHandler` com 3 retentativas, 1 segundo entre elas, e publica o que continua falhando na DLQ do tópico de origem (`order-events-dlq` ou `product-events-dlq`). `InvalidEventException`, de mensagens que não são JSON válido, não é retentada e vai direto para a DLQ.
 
 Um `PRODUCT_UPDATED` ou `PRODUCT_DELETED` para um produto que ainda não tem estoque lança `ResourceNotFoundException` e é retentado, o que cobre o caso de o evento chegar antes do `PRODUCT_CREATED`.
 
@@ -185,7 +191,9 @@ Todas as propriedades têm valor padrão e podem ser sobrescritas por variável 
 | `MONGO_DB_URL_CONNECTION` | `mongodb://admin:1234@localhost:27018/stock_db?authSource=admin&directConnection=true` |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` |
 | `PRODUCT_EVENTS_TOPIC` | `product-events` |
+| `PRODUCT_EVENTS_DLQ_TOPIC` | `product-events-dlq` |
 | `ORDER_EVENTS_TOPIC` | `order-events` |
+| `ORDER_EVENTS_DLQ_TOPIC` | `order-events-dlq` |
 | `STOCK_EVENTS_TOPIC` | `stock-events` |
 | `STOCK_EVENTS_DLQ_TOPIC` | `stock-events-dlq` |
 | `STOCK_EVENTS_TOPIC_PARTITIONS` | `3` |
@@ -199,9 +207,12 @@ Todas as propriedades têm valor padrão e podem ser sobrescritas por variável 
 
 ## Testes
 
-Os testes unitários não precisam de Mongo nem de Kafka. Cobrem o domínio, os casos de uso (listener de produtos, processamento de pedidos, consulta e atualização), o controller (`@WebMvcTest`), o mapper web, o repositório Mongo com `MongoTemplate` mockado, o outbox (publisher, cleanup e adapter) e a configuração de tópicos.
+| Comando | O que roda | Precisa de Docker |
+|---|---|---|
+| `./mvnw clean test` | Testes unitários, de camada web e de arquitetura | Não |
+| `./mvnw clean verify` | Os anteriores e os testes de integração | Sim |
 
-Eles não provam o comportamento contra o banco real, como o rollback da transação e a atomicidade do `tryReserve` sob concorrência. Isso exige testes de integração com Mongo.
+Os de integração (`*IT`, no pacote `integration`) sobem MongoDB e Kafka com Testcontainers, sem usar os containers nem os dados do `docker-compose.yml`. O `StockSagaIT` cobre os eventos consumidos e publicados e as DLQs. O `StockConcurrencyIT` cobre a disputa pelo mesmo estoque e a entrega repetida em paralelo.
 
 ## Fitness functions
 
