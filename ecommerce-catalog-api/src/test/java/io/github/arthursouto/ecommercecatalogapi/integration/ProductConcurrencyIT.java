@@ -161,7 +161,9 @@ class ProductConcurrencyIT {
 
         assertThat(failures).isEmpty();
         assertThat(products.findAll()).extracting(ProductDocument::name).containsOnly("New name");
-        assertThat(outbox.count()).isEqualTo(10);
+        assertThat(outbox.findAll())
+                .filteredOn(document -> skus.contains(document.key()))
+                .hasSize(10);
     }
 
     private void readTogether(int parties) {

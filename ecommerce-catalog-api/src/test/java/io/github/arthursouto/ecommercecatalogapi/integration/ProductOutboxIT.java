@@ -134,7 +134,7 @@ class ProductOutboxIT {
         assertThat(messages(TOPIC, sku)).isEmpty();
 
         acceptMessagesOnMainTopic();
-        outbox.saveAll(documents(sku).stream().map(ProductOutboxIT::released).toList());
+        transaction.execute(() -> outbox.saveAll(documents(sku).stream().map(ProductOutboxIT::released).toList()));
 
         awaitOutbox(sku, documents -> assertThat(documents)
                 .allSatisfy(document -> assertThat(document.publishedAt()).isNotNull()));
@@ -152,6 +152,8 @@ class ProductOutboxIT {
         assertThatThrownBy(() -> create(sku)).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> productRepository.save(product(sku))).isInstanceOf(ConflictException.class);
         assertThat(products.count()).isEqualTo(1);
+        awaitOutbox(sku, documents -> assertThat(documents)
+                .allSatisfy(document -> assertThat(document.publishedAt()).isNotNull()));
     }
 
     @Test
