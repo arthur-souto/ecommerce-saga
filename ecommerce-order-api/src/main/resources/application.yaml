@@ -16,6 +16,8 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      auto-offset-reset: earliest
 
 server:
   port: ${SERVER_PORT:8082}
@@ -47,6 +49,7 @@ app:
     topics:
       stock-events:
         name: ${STOCK_EVENTS_TOPIC:stock-events}
+        dlq-name: ${STOCK_EVENTS_DLQ_TOPIC:stock-events-dlq}
       order-events:
         name: ${ORDER_EVENTS_TOPIC:order-events}
         dlq-name: ${ORDER_EVENTS_DLQ_TOPIC:order-events-dlq}
