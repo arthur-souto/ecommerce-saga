@@ -33,12 +33,14 @@ public class StockListenerUseCase implements StockListenerInputPort {
 
     @Override
     public void listen(ProductEventDomain eventDomain) {
-        LOGGER.info("Processing event: {}", eventDomain);
+        LOGGER.info("Processing product event: eventId={}, productId={}, sku={}, type={}",
+                eventDomain.eventId(), eventDomain.productId(), eventDomain.sku(), eventDomain.eventType());
 
         try {
             transactionalOutputPort.execute(() -> {
                 if (processedEventRepository.existsByEventId(eventDomain.eventId())) {
-                    LOGGER.info("Event already processed: {}", eventDomain.eventId());
+                    LOGGER.info("Product event already processed: eventId={}, productId={}",
+                            eventDomain.eventId(), eventDomain.productId());
                     return null;
                 }
 
@@ -52,19 +54,22 @@ public class StockListenerUseCase implements StockListenerInputPort {
                         new ProcessedEventDomain(eventDomain.eventId(), Instant.now())
                 );
 
-                LOGGER.info("Event processed successfully: {}", eventDomain.eventId());
+                LOGGER.info("Product event processed successfully: eventId={}, productId={}",
+                        eventDomain.eventId(), eventDomain.productId());
 
                 return null;
             });
         }
 
         catch (DataIntegrityViolationException e) {
-            LOGGER.info("Event processed concurrently: {}", eventDomain.eventId());
+            LOGGER.info("Product event processed concurrently: eventId={}, productId={}",
+                    eventDomain.eventId(), eventDomain.productId());
         }
     }
 
     private void handleProductCreatedEvent(ProductEventDomain eventDomain) {
-        LOGGER.info("Handling product created event: {}", eventDomain);
+        LOGGER.info("Received product_event_created event_id: {}, productId={}",
+                eventDomain.eventId(), eventDomain.productId());
 
         StockDomain stockDomain = new StockDomain(
                 eventDomain.productId(),
@@ -78,7 +83,8 @@ public class StockListenerUseCase implements StockListenerInputPort {
     }
 
     private void handleProductUpdatedEvent(ProductEventDomain eventDomain) {
-        LOGGER.info("Handling product updated event: {}", eventDomain);
+        LOGGER.info("Received product_event_updated event_id: {}, productId={}",
+                eventDomain.eventId(), eventDomain.productId());
 
         StockDomain current = stockRepository.findById(eventDomain.productId())
                 .orElseThrow(() -> new ResourceNotFoundException("Stock", eventDomain.productId()));
@@ -95,7 +101,8 @@ public class StockListenerUseCase implements StockListenerInputPort {
     }
 
     private void handleProductDeletedEvent(ProductEventDomain eventDomain) {
-        LOGGER.info("Handling product deleted event: {}", eventDomain);
+        LOGGER.info("Received product_event_deleted event_id: {}, productId={}",
+                eventDomain.eventId(), eventDomain.productId());
 
         stockRepository.deleteById(eventDomain.productId());
     }

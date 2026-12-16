@@ -6,8 +6,12 @@ import io.github.arthursouto.ecommercestockapi.application.port.out.StockReposit
 import io.github.arthursouto.ecommercestockapi.application.port.out.TransactionalOutputPort;
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.ecommercestockapi.domain.model.StockDomain;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class UpdateStockUseCase implements UpdateStockInputPort {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(UpdateStockUseCase.class);
 
     private final StockRepositoryOutputPort repository;
     private final TransactionalOutputPort transactionalOutputPort;
@@ -23,7 +27,7 @@ public class UpdateStockUseCase implements UpdateStockInputPort {
             StockDomain current = repository.findById(command.id())
                     .orElseThrow(() -> new ResourceNotFoundException("Stock", command.id()));
 
-            return repository.update(new StockDomain(
+            StockDomain updated = repository.update(new StockDomain(
                     current.id(),
                     current.name(),
                     current.sku(),
@@ -31,6 +35,11 @@ public class UpdateStockUseCase implements UpdateStockInputPort {
                     current.reserved(),
                     current.active()
             ));
+
+            LOGGER.info("Stock updated: productId={}, sku={}, available={} -> {}",
+                    current.id(), current.sku(), current.available(), command.available());
+
+            return updated;
         });
     }
 }
