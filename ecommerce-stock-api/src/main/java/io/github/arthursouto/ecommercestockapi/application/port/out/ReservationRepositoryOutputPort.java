@@ -10,4 +10,8 @@ public interface ReservationRepositoryOutputPort {
     ReservationDomain save(ReservationDomain reservation);
 
     Optional<ReservationDomain> findByOrderId(UUID orderId);
+
+    boolean tryConfirm(UUID orderId);
+
+    boolean tryCancel(UUID orderId);
 }

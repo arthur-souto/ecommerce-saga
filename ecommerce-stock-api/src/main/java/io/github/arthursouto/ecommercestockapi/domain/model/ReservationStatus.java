@@ -1,5 +1,7 @@
 package io.github.arthursouto.ecommercestockapi.domain.model;
 
 public enum ReservationStatus {
-    RESERVED
+    RESERVED,
+    CONFIRMED,
+    CANCELED
 }

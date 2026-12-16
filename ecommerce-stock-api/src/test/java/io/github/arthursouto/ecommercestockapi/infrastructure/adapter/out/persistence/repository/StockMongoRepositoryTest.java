@@ -154,4 +154,32 @@ class StockMongoRepositoryTest {
         assertThat(update.getValue().getUpdateObject())
                 .isEqualTo(new Document("$inc", new Document("available", -4).append("reserved", 4)));
     }
+
+    @Test
+    void shouldDropReservedQuantityWhenConfirming() {
+        updateModifiesStock();
+
+        assertThat(repository.tryConfirmReservation(id, 4)).isTrue();
+        assertThat(capturedUpdate()).isEqualTo(new Document("$inc", new Document("reserved", -4)));
+    }
+
+    @Test
+    void shouldGiveQuantityBackWhenReleasing() {
+        updateModifiesStock();
+
+        assertThat(repository.tryReleaseReservation(id, 4)).isTrue();
+        assertThat(capturedUpdate())
+                .isEqualTo(new Document("$inc", new Document("reserved", -4).append("available", 4)));
+    }
+
+    private void updateModifiesStock() {
+        when(mongoTemplate.updateFirst(any(Query.class), any(UpdateDefinition.class), eq(StockDocument.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+    }
+
+    private Document capturedUpdate() {
+        ArgumentCaptor<UpdateDefinition> update = ArgumentCaptor.forClass(UpdateDefinition.class);
+        verify(mongoTemplate).updateFirst(any(Query.class), update.capture(), eq(StockDocument.class));
+        return update.getValue().getUpdateObject();
+    }
 }

@@ -5,6 +5,8 @@ import io.github.arthursouto.ecommercestockapi.application.port.out.ReservationR
 import io.github.arthursouto.ecommercestockapi.application.port.out.StockEventOutputPort;
 import io.github.arthursouto.ecommercestockapi.application.port.out.StockRepositoryOutputPort;
 import io.github.arthursouto.ecommercestockapi.application.port.out.TransactionalOutputPort;
+import io.github.arthursouto.ecommercestockapi.domain.exceptions.BusinessRuleException;
+import io.github.arthursouto.ecommercestockapi.domain.exceptions.ConcurrentReservationChangeException;
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.ConcurrentStockChangeException;
 import io.github.arthursouto.ecommercestockapi.domain.model.OrderEventDomain;
 import io.github.arthursouto.ecommercestockapi.domain.model.OrderEventItemDomain;
@@ -29,6 +31,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -257,17 +260,119 @@ class ProcessOrderUseCaseTest {
         assertThat(processed.getValue().eventId()).isEqualTo(EVENT_ID);
     }
 
-    @Test
-    void shouldFailOnUnsupportedOperationWithoutRegisteringTheEvent() {
-        when(processedEventRepository.existsByEventId(EVENT_ID)).thenReturn(false);
-        OrderEventDomain confirmed = new OrderEventDomain(
-                EVENT_ID, ORDER_ID, Instant.now(), OrderEventType.ORDER_CONFIRMED, List.of());
+    private OrderEventDomain canceledOrder() {
+        return new OrderEventDomain(EVENT_ID, ORDER_ID, Instant.now(), OrderEventType.ORDER_CANCELED, List.of());
+    }
 
-        assertThatThrownBy(() -> useCase.processOrder(confirmed))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("ORDER_CONFIRMED");
+    private ReservationDomain reservation(ReservationStatus status) {
+        return new ReservationDomain(UUID.randomUUID(), ORDER_ID, status, List.of(
+                new ReservationItemDomain(PRODUCT_B, 2),
+                new ReservationItemDomain(PRODUCT_A, 1)
+        ), Instant.now());
+    }
+
+    @Test
+    void shouldCancelReservationAndReleaseStockInAscendingIdOrder() {
+        when(reservationRepository.findByOrderId(ORDER_ID))
+                .thenReturn(Optional.of(reservation(ReservationStatus.RESERVED)));
+        when(reservationRepository.tryCancel(ORDER_ID)).thenReturn(true);
+        when(stockRepository.tryReleaseReservation(any(), anyInt())).thenReturn(true);
+
+        useCase.processOrder(canceledOrder());
+
+        InOrder order = inOrder(reservationRepository, stockRepository, processedEventRepository);
+        order.verify(reservationRepository).tryCancel(ORDER_ID);
+        order.verify(stockRepository).tryReleaseReservation(PRODUCT_A, 1);
+        order.verify(stockRepository).tryReleaseReservation(PRODUCT_B, 2);
+        order.verify(processedEventRepository).register(any(ProcessedEventDomain.class));
+    }
+
+    @Test
+    void shouldIgnoreCancellationWithoutReservation() {
+        when(reservationRepository.findByOrderId(ORDER_ID)).thenReturn(Optional.empty());
+
+        useCase.processOrder(canceledOrder());
+
+        verify(reservationRepository, never()).tryCancel(any());
+        verifyNoInteractions(stockRepository);
+        verify(processedEventRepository).register(any(ProcessedEventDomain.class));
+    }
+
+    @Test
+    void shouldIgnoreCancellationOfConfirmedReservation() {
+        when(reservationRepository.findByOrderId(ORDER_ID))
+                .thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED)));
+
+        useCase.processOrder(canceledOrder());
+
+        verify(reservationRepository, never()).tryCancel(any());
+        verifyNoInteractions(stockRepository);
+    }
+
+    @Test
+    void shouldNotReleaseStockWhenReservationChangedConcurrently() {
+        when(reservationRepository.findByOrderId(ORDER_ID))
+                .thenReturn(Optional.of(reservation(ReservationStatus.RESERVED)));
+        when(reservationRepository.tryCancel(ORDER_ID)).thenReturn(false);
+        OrderEventDomain order = canceledOrder();
+
+        assertThatThrownBy(() -> useCase.processOrder(order))
+                .isInstanceOf(ConcurrentReservationChangeException.class);
+        verifyNoInteractions(stockRepository);
         verify(processedEventRepository, never()).register(any());
-        verifyNoInteractions(stockRepository, reservationRepository, stockEventOutputPort);
+    }
+
+    @Test
+    void shouldFailCancellationWithoutRegisteringWhenStockCannotBeReleased() {
+        when(reservationRepository.findByOrderId(ORDER_ID))
+                .thenReturn(Optional.of(reservation(ReservationStatus.RESERVED)));
+        when(reservationRepository.tryCancel(ORDER_ID)).thenReturn(true);
+        when(stockRepository.tryReleaseReservation(PRODUCT_A, 1)).thenReturn(false);
+        OrderEventDomain order = canceledOrder();
+
+        assertThatThrownBy(() -> useCase.processOrder(order))
+                .isInstanceOf(ConcurrentStockChangeException.class);
+        verify(processedEventRepository, never()).register(any());
+    }
+
+    private OrderEventDomain confirmedOrder() {
+        return new OrderEventDomain(EVENT_ID, ORDER_ID, Instant.now(), OrderEventType.ORDER_CONFIRMED, List.of());
+    }
+
+    @Test
+    void shouldConfirmReservationAndDropReservedQuantityInAscendingIdOrder() {
+        when(reservationRepository.findByOrderId(ORDER_ID))
+                .thenReturn(Optional.of(reservation(ReservationStatus.RESERVED)));
+        when(reservationRepository.tryConfirm(ORDER_ID)).thenReturn(true);
+        when(stockRepository.tryConfirmReservation(any(), anyInt())).thenReturn(true);
+
+        useCase.processOrder(confirmedOrder());
+
+        InOrder order = inOrder(reservationRepository, stockRepository, processedEventRepository);
+        order.verify(reservationRepository).tryConfirm(ORDER_ID);
+        order.verify(stockRepository).tryConfirmReservation(PRODUCT_A, 1);
+        order.verify(stockRepository).tryConfirmReservation(PRODUCT_B, 2);
+        order.verify(processedEventRepository).register(any(ProcessedEventDomain.class));
+    }
+
+    @Test
+    void shouldIgnoreConfirmationOfCanceledReservation() {
+        when(reservationRepository.findByOrderId(ORDER_ID))
+                .thenReturn(Optional.of(reservation(ReservationStatus.CANCELED)));
+
+        useCase.processOrder(confirmedOrder());
+
+        verify(reservationRepository, never()).tryConfirm(any());
+        verifyNoInteractions(stockRepository);
+    }
+
+    @Test
+    void shouldFailConfirmationWithoutRegisteringWhenReservationDoesNotExist() {
+        when(reservationRepository.findByOrderId(ORDER_ID)).thenReturn(Optional.empty());
+        OrderEventDomain order = confirmedOrder();
+
+        assertThatThrownBy(() -> useCase.processOrder(order)).isInstanceOf(BusinessRuleException.class);
+        verify(processedEventRepository, never()).register(any());
     }
 
     @Test

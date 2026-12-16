@@ -94,4 +94,24 @@ public class StockMongoRepository implements StockRepositoryOutputPort {
         return mongoTemplate.updateFirst(query, update, StockDocument.class)
                 .getModifiedCount() == 1;
     }
+
+    @Override
+    public boolean tryConfirmReservation(UUID productId, int quantity) {
+        Query query = new Query(Criteria.where("_id").is(productId)
+                .and("reserved").gte(quantity));
+        Update update = new Update().inc("reserved", -quantity);
+
+        return mongoTemplate.updateFirst(query, update, StockDocument.class)
+                .getModifiedCount() == 1;
+    }
+
+    @Override
+    public boolean tryReleaseReservation(UUID productId, int quantity) {
+        Query query = new Query(Criteria.where("_id").is(productId)
+                .and("reserved").gte(quantity));
+        Update update = new Update().inc("reserved", -quantity).inc("available", quantity);
+
+        return mongoTemplate.updateFirst(query, update, StockDocument.class)
+                .getModifiedCount() == 1;
+    }
 }

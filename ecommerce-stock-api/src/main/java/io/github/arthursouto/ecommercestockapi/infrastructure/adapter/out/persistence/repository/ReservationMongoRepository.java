@@ -3,9 +3,15 @@ package io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persi
 import io.github.arthursouto.ecommercestockapi.application.port.out.ReservationRepositoryOutputPort;
 import io.github.arthursouto.ecommercestockapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.ecommercestockapi.domain.model.ReservationDomain;
+import io.github.arthursouto.ecommercestockapi.domain.model.ReservationStatus;
 import io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persistence.data.SpringDataReservationRepository;
+import io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persistence.document.ReservationDocument;
 import io.github.arthursouto.ecommercestockapi.infrastructure.adapter.out.persistence.mapper.ReservationDocumentMapper;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
@@ -15,9 +21,11 @@ import java.util.UUID;
 public class ReservationMongoRepository implements ReservationRepositoryOutputPort {
 
     private final SpringDataReservationRepository springDataReservationRepository;
+    private final MongoTemplate mongoTemplate;
 
-    public ReservationMongoRepository(SpringDataReservationRepository springDataReservationRepository) {
+    public ReservationMongoRepository(SpringDataReservationRepository springDataReservationRepository, MongoTemplate mongoTemplate) {
         this.springDataReservationRepository = springDataReservationRepository;
+        this.mongoTemplate = mongoTemplate;
     }
 
     @Override
@@ -35,5 +43,24 @@ public class ReservationMongoRepository implements ReservationRepositoryOutputPo
     public Optional<ReservationDomain> findByOrderId(UUID orderId) {
         return springDataReservationRepository.findByOrderId(orderId)
                 .map(ReservationDocumentMapper::toDomain);
+    }
+
+    @Override
+    public boolean tryConfirm(UUID orderId) {
+        return tryChangeStatusFromReserved(orderId, ReservationStatus.CONFIRMED);
+    }
+
+    @Override
+    public boolean tryCancel(UUID orderId) {
+        return tryChangeStatusFromReserved(orderId, ReservationStatus.CANCELED);
+    }
+
+    private boolean tryChangeStatusFromReserved(UUID orderId, ReservationStatus status) {
+        Query query = new Query(Criteria.where("orderId").is(orderId)
+                .and("status").is(ReservationStatus.RESERVED));
+        Update update = new Update().set("status", status);
+
+        return mongoTemplate.updateFirst(query, update, ReservationDocument.class)
+                .getModifiedCount() == 1;
     }
 }

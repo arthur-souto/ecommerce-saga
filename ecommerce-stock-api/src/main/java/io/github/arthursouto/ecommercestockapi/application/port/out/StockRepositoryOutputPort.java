@@ -25,4 +25,8 @@ public interface StockRepositoryOutputPort {
     Page<StockDomain> findAllById(List<UUID> ids, Pageable pageable);
 
     boolean tryReserve(UUID productId, int quantity);
+
+    boolean tryConfirmReservation(UUID productId, int quantity);
+
+    boolean tryReleaseReservation(UUID productId, int quantity);
 }
