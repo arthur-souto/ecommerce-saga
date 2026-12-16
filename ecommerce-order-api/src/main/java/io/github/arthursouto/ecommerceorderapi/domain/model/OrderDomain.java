@@ -10,4 +10,12 @@ public record OrderDomain(
         List<OrderItemDomain> items,
         Instant createdAt
 ) {
+
+    public boolean isPending() {
+        return status == OrderStatus.PENDING;
+    }
+
+    public OrderDomain withStatus(OrderStatus newStatus) {
+        return new OrderDomain(id, newStatus, items, createdAt);
+    }
 }

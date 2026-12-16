@@ -41,6 +41,7 @@ public class OutboxPublisher {
         for (OutboxDocument e : outbox.findTop100ByPublishedAtIsNullAndFailedAtIsNullOrderByCreatedAtAsc()) {
             if (outbox.existsByKeyAndFailedAtIsNotNull(e.key())) {
                 outbox.save(e.blocked());
+                log.warn("Event blocked by a previous failed event: eventId={}, key={}", e.id(), e.key());
                 continue;
             }
 
@@ -54,6 +55,7 @@ public class OutboxPublisher {
         try {
             send(topic, event);
             outbox.save(event.published());
+            log.info("Event published: eventId={}, key={}, topic={}", event.id(), event.key(), topic);
             return true;
         } catch (Exception ex) {
             return handleFailure(event.attemptFailed(rootCause(ex)), ex);
@@ -69,15 +71,17 @@ public class OutboxPublisher {
     }
 
     private boolean handleFailure(OutboxDocument event, Exception cause) {
-        log.error("Failed to publish event {}, attempt {}", event.id(), event.attempts(), cause);
+        log.error("Failed to publish event: eventId={}, key={}, attempt={}",
+                event.id(), event.key(), event.attempts(), cause);
 
         if (event.attempts() >= maxAttempts) {
             try {
                 send(dlqTopic, event);
                 outbox.save(event.deadLettered());
+                log.warn("Event sent to DLQ: eventId={}, key={}, topic={}", event.id(), event.key(), dlqTopic);
                 return true;
             } catch (Exception ex) {
-                log.error("Failed to send event {} to DLQ", event.id(), ex);
+                log.error("Failed to send event to DLQ: eventId={}, key={}", event.id(), event.key(), ex);
 
                 if (isRejectedByContent(ex)) {
                     outbox.save(event.deadLettered());

@@ -11,9 +11,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,6 +45,21 @@ class OrderMongoRepositoryTest {
         when(springDataOrderRepository.save(document)).thenReturn(document);
 
         assertThat(repository.save(domain)).isEqualTo(domain);
+    }
+
+    @Test
+    void findsOrderById() {
+        when(springDataOrderRepository.findById(id)).thenReturn(Optional.of(document));
+
+        assertThat(repository.findById(id)).contains(domain);
+    }
+
+    @Test
+    void mapsPageOfOrders() {
+        PageRequest pageable = PageRequest.of(0, 20);
+        when(springDataOrderRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(document), pageable, 1));
+
+        assertThat(repository.findAll(pageable).getContent()).containsExactly(domain);
     }
 
     @Test
